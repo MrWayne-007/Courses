@@ -1,0 +1,32 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && request.auth.token.email == "youradmin@gmail.com";
+    }
+
+    // Banner images: any signed-in user can view, only admin can upload.
+    match /course-banners/{allPaths=**} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    // Course PDFs: readable by any signed-in user.
+    // NOTE: this means anyone signed in who has the direct file URL could
+    // open it, since Storage rules alone can't check "did this user pay."
+    // The pdfUrl is only ever shown in the app to users whose purchase
+    // status is "completed" (verified server-side by the webhook), so the
+    // practical exposure is limited to a signed-in user sharing a direct
+    // link. For stronger protection later, switch to short-lived signed
+    // URLs minted by a server function instead of public download URLs.
+    match /course-pdfs/{allPaths=**} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+  }
+}

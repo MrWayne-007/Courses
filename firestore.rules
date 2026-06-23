@@ -1,0 +1,40 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Replace with your actual admin email. Must match VITE_ADMIN_EMAIL.
+    function isAdmin() {
+      return isSignedIn() && request.auth.token.email == "youradmin@gmail.com";
+    }
+
+    // Anyone signed in can read courses; only the admin can write.
+    match /courses/{courseId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    // Homepage banner: readable by anyone signed in, writable only by admin.
+    match /settings/{docId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    // Purchases:
+    // - A user can create their OWN pending purchase record and read their own purchases.
+    // - Nobody from the client can mark a purchase "completed" — only the
+    //   Firebase Admin SDK (used by the /api/payhere-notify serverless
+    //   function, which bypasses these rules entirely) can do that.
+    match /purchases/{orderId} {
+      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn()
+                    && request.resource.data.userId == request.auth.uid
+                    && request.resource.data.status == "pending";
+      allow update: if false;
+      allow delete: if false;
+    }
+  }
+}
